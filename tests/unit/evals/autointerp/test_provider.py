@@ -1,6 +1,7 @@
 import json
 from functools import partial
 from pathlib import Path
+from typing import Any
 from unittest.mock import Mock, patch
 
 import httpx
@@ -23,6 +24,14 @@ def interpreter():
         device="cpu",
         api_key="test-key",
     )
+
+
+def openai_with_client(client: httpx.Client, **kwargs: Any) -> partial[OpenAI]:
+    """OpenAI constructor bound to a mock HTTP client.
+
+    The type of `http_client` differs between openai versions, so it is passed untyped."""
+    client_kwargs: dict[str, Any] = {"http_client": client, **kwargs}
+    return partial(OpenAI, **client_kwargs)
 
 
 def completion_response(contents: list[str]) -> httpx.Response:
@@ -93,7 +102,7 @@ def test_judge_request(
         {"role": "user", "content": "Explain this feature"}
     ]
     with httpx.Client(transport=httpx.MockTransport(handle)) as client:
-        with patch.object(autointerp, "OpenAI", partial(OpenAI, http_client=client)):
+        with patch.object(autointerp, "OpenAI", openai_with_client(client)):
             response, logs = interpreter.get_api_response(messages, 25, n_completions=2)
 
     assert response == ["first", "second"]
@@ -117,7 +126,7 @@ def test_provider_error_is_propagated(interpreter: autointerp.AutoInterp):
     )
     with httpx.Client(transport=transport) as client:
         with patch.object(
-            autointerp, "OpenAI", partial(OpenAI, http_client=client, max_retries=0)
+            autointerp, "OpenAI", openai_with_client(client, max_retries=0)
         ):
             with pytest.raises(RateLimitError, match="Rate limited"):
                 interpreter.get_api_response(
@@ -190,7 +199,7 @@ def test_run_eval_uses_judge_for_both_phases_and_saves_config(tmp_path: Path):
 
     with (
         httpx.Client(transport=httpx.MockTransport(handle)) as client,
-        patch.object(autointerp, "OpenAI", partial(OpenAI, http_client=client)),
+        patch.object(autointerp, "OpenAI", openai_with_client(client)),
         patch.object(
             autointerp.HookedTransformer,
             "from_pretrained_no_processing",
