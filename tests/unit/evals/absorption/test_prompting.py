@@ -1,6 +1,6 @@
 from textwrap import dedent
 
-from transformers import GPT2TokenizerFast
+from transformers import PreTrainedTokenizerFast
 
 from sae_bench.evals.absorption.prompting import (
     create_icl_prompt,
@@ -81,7 +81,7 @@ def test_create_icl_prompt_can_specify_max_icl_examples():
     assert prompt.answer == " C"
 
 
-def test_create_icl_prompt_peformance_is_fast(gpt2_tokenizer: GPT2TokenizerFast):
+def test_create_icl_prompt_peformance_is_fast(gpt2_tokenizer: PreTrainedTokenizerFast):
     "Just run create_icl_prompt lots of times to make sure it's reasonably fast"
     vocab = get_alpha_tokens(gpt2_tokenizer)
     for _ in range(10):
