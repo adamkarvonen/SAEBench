@@ -90,6 +90,20 @@ def get_dataset_activations(
     return all_train_acts_BLD, all_test_acts_BLD
 
 
+def get_activations_filename(dataset_name: str, config: SparseProbingEvalConfig) -> str:
+    """Filename of a dataset's cached LLM activations and LLM probe results.
+
+    The cache is reused across SAEs and across runs, so the name includes every
+    config value the cached data depends on."""
+    k_values = "-".join(str(k) for k in sorted(config.k_values))
+    cache_key = (
+        f"seed{config.random_seed}_train{config.probe_train_set_size}"
+        f"_test{config.probe_test_set_size}_ctx{config.context_length}"
+        f"_{config.llm_dtype}_k{k_values}"
+    )
+    return f"{dataset_name}_{cache_key}_activations.pt".replace("/", "_")
+
+
 def run_eval_single_dataset(
     dataset_name: str,
     config: SparseProbingEvalConfig,
@@ -106,7 +120,7 @@ def run_eval_single_dataset(
 
     per_class_results_dict = {}
 
-    activations_filename = f"{dataset_name}_activations.pt".replace("/", "_")
+    activations_filename = get_activations_filename(dataset_name, config)
 
     activations_path = os.path.join(artifacts_folder, activations_filename)
 
