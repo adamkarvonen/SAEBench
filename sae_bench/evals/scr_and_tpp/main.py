@@ -531,6 +531,29 @@ def get_dataset_activations(
     return all_train_acts_BLD, all_test_acts_BLD
 
 
+def get_artifact_filenames(
+    dataset_name: str,
+    config: ScrAndTppEvalConfig,
+    column1_vals: tuple[str, str] | None = None,
+) -> tuple[str, str]:
+    """Filenames of a dataset's cached LLM activations and LLM probes.
+
+    Both are reused across SAEs and across runs, so the names include every
+    config value the cached data depends on."""
+    name = dataset_name
+    if config.perform_scr:
+        name = f"{dataset_name}_{column1_vals[0]}_{column1_vals[1]}"  # type: ignore
+    cache_key = (
+        f"seed{config.random_seed}_train{config.train_set_size}"
+        f"_test{config.test_set_size}_ctx{config.context_length}"
+        f"_{config.llm_dtype}_bs{config.probe_train_batch_size}"
+        f"_ep{config.probe_epochs}_lr{config.probe_lr}"
+        f"_l1pen{config.probe_l1_penalty}_pat{config.early_stopping_patience}"
+    )
+    prefix = f"{name}_{cache_key}".replace("/", "_")
+    return f"{prefix}_activations.pt", f"{prefix}_probes.pkl"
+
+
 def run_eval_single_dataset(
     dataset_name: str,
     config: ScrAndTppEvalConfig,
@@ -553,18 +576,12 @@ def run_eval_single_dataset(
 
     if not config.perform_scr:
         chosen_classes = dataset_info.chosen_classes_per_dataset[dataset_name]
-        activations_filename = f"{dataset_name}_activations.pt".replace("/", "_")
-        probes_filename = f"{dataset_name}_probes.pkl".replace("/", "_")
     else:
         chosen_classes = list(dataset_info.PAIRED_CLASS_KEYS.keys())
-        activations_filename = f"{dataset_name}_{column1_vals[0]}_{column1_vals[1]}_activations.pt".replace(  # type: ignore
-            "/", "_"
-        )
-        probes_filename = (
-            f"{dataset_name}_{column1_vals[0]}_{column1_vals[1]}_probes.pkl".replace(  # type: ignore
-                "/", "_"
-            )
-        )
+
+    activations_filename, probes_filename = get_artifact_filenames(
+        dataset_name, config, column1_vals
+    )
 
     activations_path = os.path.join(artifacts_folder, activations_filename)
     probes_path = os.path.join(artifacts_folder, probes_filename)
