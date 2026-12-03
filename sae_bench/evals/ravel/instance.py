@@ -237,7 +237,6 @@ class RAVELInstance:
                 repo_id="adamkarvonen/ravel_prompts",
                 repo_type="dataset",
                 local_dir=base_dir,
-                local_dir_use_symlinks=False,
                 allow_patterns="*.json",
             )
 
