@@ -341,7 +341,7 @@ def run_eval_single_dataset(
     )
     filtered_dataset_path = os.path.join(config.artifact_dir, filtered_dataset_filename)
 
-    if not os.path.exists(filtered_dataset_path):
+    if config.force_dataset_recompute or not os.path.exists(filtered_dataset_path):
         orig_batch_size = config.llm_batch_size
         # Generations use much less memory than training the MDBM
         config.llm_batch_size = orig_batch_size * 8
