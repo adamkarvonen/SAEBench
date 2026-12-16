@@ -244,7 +244,6 @@ def train_sklearn_probe(
     if l1_ratio is not None:
         # Use Elastic Net regularization
         probe = LogisticRegression(
-            penalty="elasticnet",
             solver="saga",
             C=C,
             l1_ratio=l1_ratio,
@@ -252,10 +251,8 @@ def train_sklearn_probe(
             verbose=int(verbose),
         )
     else:
-        # Use L2 regularization
-        probe = LogisticRegression(
-            penalty="l2", C=C, max_iter=max_iter, verbose=int(verbose)
-        )
+        # Use L2 regularization (the default, l1_ratio=0)
+        probe = LogisticRegression(C=C, max_iter=max_iter, verbose=int(verbose))
 
     # Train the model
     probe.fit(train_inputs_np, train_labels_np)

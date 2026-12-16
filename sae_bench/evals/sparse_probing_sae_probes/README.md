@@ -31,7 +31,9 @@ python sae_bench/evals/sparse_probing_sae_probes/main.py \
 ### Programmatic Usage
 
 ```python
-from sae_bench.evals.sparse_probing_sae_probes.eval_config import SparseProbingSaeProbesEvalConfig
+from sae_bench.evals.sparse_probing_sae_probes.eval_config import (
+    SparseProbingSaeProbesEvalConfig,
+)
 from sae_bench.evals.sparse_probing_sae_probes.main import run_eval
 from sae_lens import SAE
 
@@ -144,7 +146,7 @@ To compare SAE performance against full LLM residual stream baselines:
 config = SparseProbingSaeProbesEvalConfig(
     model_name="gpt2",
     include_llm_baseline=True,  # Enables baseline comparison
-    baseline_method="logreg",   # Method for baseline probe (default)
+    baseline_method="logreg",  # Method for baseline probe (default)
     # ... other config
 )
 ```
