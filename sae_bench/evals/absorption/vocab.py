@@ -13,7 +13,10 @@ def get_tokens(
     replace_special_chars: bool = True,
 ) -> list[str]:
     result = []
-    for token in tokenizer.vocab.keys():
+    # Fast tokenizers return the vocab dict in a random order each process, so sort by
+    # token id; otherwise seeded shuffles of the vocab differ from run to run.
+    vocab = tokenizer.get_vocab()
+    for token in sorted(vocab, key=vocab.__getitem__):
         word = convert_tokens_to_string(token, tokenizer)
         if filter(word):
             result.append(word if replace_special_chars else token)

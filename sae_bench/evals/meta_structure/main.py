@@ -1,7 +1,6 @@
 import argparse
 import math
 import os
-import random
 import time
 from collections.abc import Iterator
 
@@ -122,6 +121,8 @@ def run_eval_single_sae(
     config: MetaStructureEvalConfig,
     device: str,
 ) -> MetaStructureEvalOutput:
+    # Seed per SAE so results don't depend on how many SAEs ran before this one
+    general_utils.set_random_seed(config.random_seed)
     dtype = general_utils.str_to_dtype(config.dtype)
     sae = sae.to(device=device, dtype=dtype)
     decoder = sae.W_dec.detach().to(device=device, dtype=dtype).contiguous()
@@ -289,13 +290,6 @@ def _arg_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _set_random_seed(seed: int) -> None:
-    random.seed(seed)
-    torch.manual_seed(seed)
-    if torch.cuda.is_available():
-        torch.cuda.manual_seed_all(seed)
-
-
 def create_config(args: argparse.Namespace) -> MetaStructureEvalConfig:
     return MetaStructureEvalConfig(
         random_seed=args.random_seed,
@@ -320,7 +314,6 @@ if __name__ == "__main__":
         --output_folder eval_results/meta_structure
     """
     args = _arg_parser().parse_args()
-    _set_random_seed(args.random_seed)
     device = general_utils.setup_environment()
 
     config = create_config(args)

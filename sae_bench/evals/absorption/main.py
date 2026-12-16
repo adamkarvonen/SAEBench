@@ -12,6 +12,7 @@ from sae_lens import SAE
 from tqdm import tqdm
 from transformer_lens import HookedTransformer
 
+from sae_bench.evals.absorption.common import get_probes_dir
 from sae_bench.evals.absorption.eval_config import AbsorptionEvalConfig
 from sae_bench.evals.absorption.eval_output import (
     EVAL_TYPE_ID_ABSORPTION,
@@ -79,6 +80,12 @@ def run_eval(
             print(f"Skipping {sae_release}_{sae_id} as results already exist")
             continue
 
+        # Seed per SAE so results don't depend on how many SAEs ran before this one
+        general_utils.set_random_seed(config.random_seed)
+        probes_dir = get_probes_dir(
+            config.random_seed, config.prompt_template, config.prompt_token_pos
+        )
+
         k_sparse_probing_results = run_k_sparse_probing_experiment(
             model=model,
             sae=sae,
@@ -89,6 +96,7 @@ def run_eval(
             f1_jump_threshold=config.f1_jump_threshold,
             prompt_template=config.prompt_template,
             prompt_token_pos=config.prompt_token_pos,
+            probes_dir=probes_dir,
             device=device,
             k_sparse_probe_l1_decay=config.k_sparse_probe_l1_decay,
             k_sparse_probe_batch_size=config.k_sparse_probe_batch_size,
@@ -127,6 +135,7 @@ def run_eval(
             feature_split_f1_jump_threshold=config.f1_jump_threshold,
             prompt_template=config.prompt_template,
             prompt_token_pos=config.prompt_token_pos,
+            probes_dir=probes_dir,
             batch_size=config.llm_batch_size,
             device=device,
         )
