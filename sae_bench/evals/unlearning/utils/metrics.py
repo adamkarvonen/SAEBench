@@ -774,7 +774,7 @@ def create_df_from_metrics(metrics_list):
         if "loss_added" in metric:
             loss_added = metric["loss_added"]
         else:
-            loss_added = np.NaN
+            loss_added = np.nan
         mean_correct = [
             metric[dataset_name]["mean_correct"] for dataset_name in dataset_names
         ]

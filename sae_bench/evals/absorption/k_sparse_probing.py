@@ -1,7 +1,6 @@
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Callable
 
 import numpy as np
 import pandas as pd
@@ -85,8 +84,9 @@ def train_sparse_multi_probe(
         show_progress=show_progress,
         verbose=verbose,
         device=device,
-        extra_loss_fn=lambda probe, _x, _y: l1_decay
-        * probe.weights.abs().sum(dim=-1).mean(),
+        extra_loss_fn=lambda probe, _x, _y: (
+            l1_decay * probe.weights.abs().sum(dim=-1).mean()
+        ),
         map_acts=map_acts,
         probe_dim=probe_dim,
     )
