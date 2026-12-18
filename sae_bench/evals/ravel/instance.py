@@ -122,7 +122,7 @@ class RAVELInstance:
             f"{instance.config['instance_name']}_unfiltered_full_instance.json",
         )
 
-        if os.path.exists(save_path):
+        if os.path.exists(save_path) and not config.force_dataset_recompute:
             print(f"Loading instance from {save_path}.")
             return instance.load(save_path)
 
