@@ -18,6 +18,9 @@ expected_results_filename = os.path.join(test_data_dir, "core_expected_results.j
 TEST_RELEASE = "sae_bench_pythia70m_sweep_gated_ctx128_0730"
 TEST_SAE_NAME = "blocks.3.hook_resid_post__trainer_5"
 TEST_TOLERANCE = 0.02
+# L0 is a count in the hundreds, so compare it relatively. It shifts by about 1% with
+# the order openwebtext documents stream in, which differs across datasets versions.
+L0_RELATIVE_TOLERANCE = 0.02
 
 
 def test_core_cli_interface():
@@ -120,7 +123,7 @@ def test_end_to_end():
     if "sparsity" in actual_metrics:
         actual_l0 = actual_metrics["sparsity"]["l0"]
         expected_l0 = expected_metrics["sparsity"]["l0"]
-        assert abs(actual_l0 - expected_l0) < TEST_TOLERANCE
+        assert abs(actual_l0 - expected_l0) < L0_RELATIVE_TOLERANCE * expected_l0
 
 
 def test_feature_metrics():
