@@ -1,3 +1,4 @@
+import contextlib
 import functools
 import os
 import random
@@ -7,6 +8,7 @@ import warnings
 from collections.abc import Callable
 from typing import Any
 
+import numpy as np
 import pandas as pd
 import torch
 from sae_lens import SAE
@@ -98,6 +100,33 @@ def filter_with_regex(filenames: list[str], regex_list: list[str]) -> list[str]:
     ]
 
     return matching_filenames
+
+
+def set_random_seed(seed: int) -> None:
+    """Seed Python, NumPy and PyTorch (CPU and all GPUs) so eval runs are reproducible."""
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+
+
+@contextlib.contextmanager
+def preserve_random_state():
+    """Run a block without changing the Python, NumPy or PyTorch random state seen after it.
+
+    Use it around optional work, such as training a probe on a cache miss, so later
+    results are the same whether or not that work ran.
+    """
+    python_state = random.getstate()
+    numpy_state = np.random.get_state()
+    cuda_devices = list(range(torch.cuda.device_count()))
+    with torch.random.fork_rng(devices=cuda_devices):
+        try:
+            yield
+        finally:
+            random.setstate(python_state)
+            np.random.set_state(numpy_state)
 
 
 def setup_environment():

@@ -2,6 +2,7 @@
 Shared helpers for experiments
 """
 
+import hashlib
 import re
 from collections.abc import Callable, Iterable
 from pathlib import Path
@@ -26,12 +27,26 @@ from sae_bench.evals.absorption.prompting import (
     first_letter_formatter,
 )
 from sae_bench.evals.absorption.vocab import get_alpha_tokens
+from sae_bench.sae_bench_utils import general_utils
 
 DEFAULT_DTYPE = torch.bfloat16 if torch.cuda.is_available() else torch.float32
 DEFAULT_DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 
 RESULTS_DIR = Path(__file__).parent.parent.parent / "artifacts" / "absorption"
 PROBES_DIR = RESULTS_DIR / "probes"
+
+
+def get_probes_dir(
+    random_seed: int, prompt_template: str, prompt_token_pos: int
+) -> Path:
+    """Probe cache dir keyed on everything that changes the trained probe.
+
+    A probe cached under one seed or prompt must never be reused for another.
+    """
+    prompt_key = hashlib.sha256(
+        f"{prompt_template}|{prompt_token_pos}".encode()
+    ).hexdigest()[:8]
+    return PROBES_DIR / f"seed_{random_seed}_prompt_{prompt_key}"
 
 
 def dtype_to_str(dtype: torch.dtype | str) -> str:
@@ -282,18 +297,21 @@ def train_and_save_probes(
     device=DEFAULT_DEVICE,
 ):
     vocab = get_alpha_tokens(model.tokenizer)  # type: ignore
-    for layer in tqdm(layers):
-        hook_point = f"blocks.{layer}.hook_resid_post"
-        create_and_train_probe(
-            model=model,
-            hook_point=hook_point,
-            formatter=first_letter_formatter(),
-            probes_dir=probes_dir,
-            vocab=vocab,
-            batch_size=batch_size,
-            num_epochs=num_epochs,
-            lr=lr,
-            device=torch.device(device),
-            base_template=base_template,
-            pos_idx=pos_idx,
-        )
+    # Training only happens on a cache miss, so keep it from shifting the random
+    # state that the rest of the eval sees.
+    with general_utils.preserve_random_state():
+        for layer in tqdm(layers):
+            hook_point = f"blocks.{layer}.hook_resid_post"
+            create_and_train_probe(
+                model=model,
+                hook_point=hook_point,
+                formatter=first_letter_formatter(),
+                probes_dir=probes_dir,
+                vocab=vocab,
+                batch_size=batch_size,
+                num_epochs=num_epochs,
+                lr=lr,
+                device=torch.device(device),
+                base_template=base_template,
+                pos_idx=pos_idx,
+            )

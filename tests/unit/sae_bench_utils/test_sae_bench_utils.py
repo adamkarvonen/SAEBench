@@ -1,6 +1,8 @@
+import random
 import re
 import uuid
 
+import numpy as np
 import pytest
 import torch
 from sae_lens import SAE
@@ -197,3 +199,25 @@ def test_standardize_sae_cfg_with_custom_sae():
     assert metadata.hook_name == cfg.hook_name
     assert hasattr(metadata, "model_name")
     assert metadata.model_name == cfg.model_name
+
+
+def _draw_random_values() -> tuple[float, float, float]:
+    return random.random(), float(np.random.rand()), torch.rand(1).item()
+
+
+def test_set_random_seed_makes_draws_repeatable():
+    general_utils.set_random_seed(123)
+    first = _draw_random_values()
+    general_utils.set_random_seed(123)
+    assert _draw_random_values() == first
+
+
+def test_preserve_random_state_hides_draws_inside_the_block():
+    general_utils.set_random_seed(7)
+    expected = _draw_random_values()
+
+    general_utils.set_random_seed(7)
+    with general_utils.preserve_random_state():
+        _draw_random_values()
+        _draw_random_values()
+    assert _draw_random_values() == expected

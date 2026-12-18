@@ -4,6 +4,7 @@ from transformers import PreTrainedTokenizerFast
 
 from sae_bench.evals.absorption.common import (
     _parse_probe_data_split,
+    get_probes_dir,
 )
 
 
@@ -75,3 +76,11 @@ def test_parse_probe_data_split_replaces_special_token_chars(
         (" sculpt", 18),
         ("whale", 22),
     ]
+
+
+def test_get_probes_dir_is_keyed_on_seed_and_prompt():
+    base = get_probes_dir(42, "{word} has the first letter:", -6)
+    assert base == get_probes_dir(42, "{word} has the first letter:", -6)
+    assert base != get_probes_dir(43, "{word} has the first letter:", -6)
+    assert base != get_probes_dir(42, "{word} starts with:", -6)
+    assert base != get_probes_dir(42, "{word} has the first letter:", -5)

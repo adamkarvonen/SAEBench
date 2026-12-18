@@ -67,3 +67,11 @@ def test_convert_tokens_to_string_works_with_mistral_tokenizer(
     token = "▁hello"
     converted = convert_tokens_to_string(token, fake_mistral_tokenizer)
     assert converted == " hello"
+
+
+def test_get_tokens_is_ordered_by_token_id(
+    gpt2_tokenizer: PreTrainedTokenizerFast,
+):
+    tokens = get_tokens(gpt2_tokenizer, replace_special_chars=False)
+    vocab = gpt2_tokenizer.get_vocab()
+    assert [vocab[token] for token in tokens] == sorted(vocab.values())
