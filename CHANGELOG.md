@@ -1,5 +1,65 @@
 # CHANGELOG
 
+## v0.7.0 (2026-12-18)
+
+### Feature
+
+* feat(autointerp): configure the judge model and API endpoint ([`6357bb8`](https://github.com/adamkarvonen/SAEBench/commit/6357bb8326d283b33d3dc241373a1208086f54d9))
+
+### Fix
+
+* fix(ravel): honor force_dataset_recompute (#102) ([`3225044`](https://github.com/adamkarvonen/SAEBench/commit/3225044d44b8f3de5e91e1aeca882e19fc878747))
+
+* fix(autointerp): key cached tokens on the dataset name (#101) ([`91222b6`](https://github.com/adamkarvonen/SAEBench/commit/91222b61015b62853299036afa9d976be06031d9))
+
+* fix(absorption, meta_structure): make results reproducible from random_seed (#106) ([`0534b76`](https://github.com/adamkarvonen/SAEBench/commit/0534b762c21dab544b8d49d37972ec861ee97f15))
+
+* fix(sparse_probing): give sklearn probe helpers their own shape scope (#105) ([`a90a305`](https://github.com/adamkarvonen/SAEBench/commit/a90a3054e6bf2d28a9c4d2f957915134f1b8c95f))
+
+* fix(deps): update dependencies to latest and resolve security advisories (#103) ([`679ce57`](https://github.com/adamkarvonen/SAEBench/commit/679ce579f11bfd5032b0ef9f2fd9312aee16c066))
+
+* fix(scr_and_tpp): key cached activations and probes on the config they depend on ([`f07226f`](https://github.com/adamkarvonen/SAEBench/commit/f07226f93dd482a6ffe55abd141eb7c517c0838e))
+
+* fix(ravel): drop the ignored local_dir_use_symlinks download argument ([`b438bcb`](https://github.com/adamkarvonen/SAEBench/commit/b438bcbb70ef407dc3cdfa6ea7c8180ebe08050e))
+
+* fix(absorption): import tokenizer types that resolve under transformers 5 ([`53cfb09`](https://github.com/adamkarvonen/SAEBench/commit/53cfb09d2e626117c3c6bdc56563f9eed9264adb))
+
+* fix(sparse_probing): key cached activations on the config they depend on ([`19ad324`](https://github.com/adamkarvonen/SAEBench/commit/19ad32492171c9ac44e5b2e047d54f69a6b9ce7d))
+
+* fix(core): compute explained variance from global moments ([`698afe3`](https://github.com/adamkarvonen/SAEBench/commit/698afe355e0f76f53a84596d3c3a2d4e8fc00cff))
+
+### Test
+
+* test(core): refresh stale expected results and compare L0 relatively (#104) ([`ea1ba55`](https://github.com/adamkarvonen/SAEBench/commit/ea1ba55c951be6b8cffbaf6287466aa34409d404))
+
+* test: cover the scr and tpp artifact cache across configs ([`349b7a1`](https://github.com/adamkarvonen/SAEBench/commit/349b7a17288efec2936292ea459e82a5a8be1618))
+
+* test(autointerp): pass the mock HTTP client without a version-specific type ([`31f4d00`](https://github.com/adamkarvonen/SAEBench/commit/31f4d008ad3fb456557b6cf772c4c857fb0894ee))
+
+* test: cover the sparse probing activation cache across configs ([`6190282`](https://github.com/adamkarvonen/SAEBench/commit/61902823c981ff2cfacdbfc7006de0c23594f55e))
+
+### Unknown
+
+* Merge pull request #100 from Borislo83/fix/scr-tpp-stale-cache
+
+fix(scr_and_tpp): key cached activations and probes on the config they depend on ([`2b89061`](https://github.com/adamkarvonen/SAEBench/commit/2b8906121c2b3eebe8ee29a071fdf933c8a580c0))
+
+* Merge pull request #99 from Borislo83/fix/pyright-errors
+
+fix: resolve the pyright errors that fail CI on current dependency versions ([`187c0e5`](https://github.com/adamkarvonen/SAEBench/commit/187c0e5320c685326dca84964fc540d28ce44dee))
+
+* Merge pull request #98 from Borislo83/fix/sparse-probing-stale-activation-cache
+
+fix(sparse_probing): key cached activations on the config they depend on ([`0ef1cf5`](https://github.com/adamkarvonen/SAEBench/commit/0ef1cf511d7e470c1ff21e90dacef9d8ac0b0c93))
+
+* Merge pull request #95 from nehal-a2z/nehal/autointerp-provider-config
+
+feat(autointerp): configure the judge model and API endpoint ([`bc72d1d`](https://github.com/adamkarvonen/SAEBench/commit/bc72d1d828b5381a336ecb2d40f69863d8dbda7d))
+
+* Merge pull request #96 from nehal-a2z/nehal/fix-global-explained-variance
+
+fix(core): compute explained variance from global moments ([`26fc238`](https://github.com/adamkarvonen/SAEBench/commit/26fc2382b0719e26260930f92fc10dd60cfae7ea))
+
 ## v0.6.0 (2026-05-01)
 
 ### Feature
