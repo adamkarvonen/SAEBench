@@ -131,7 +131,7 @@ def apply_topk_mask_reduce_dim(
     return masked_acts_BD
 
 
-@beartype
+@jaxtyped(typechecker=beartype)
 def train_sklearn_probe(
     train_inputs: Float[torch.Tensor, "train_dataset_size d_model"],
     train_labels: Int[torch.Tensor, "train_dataset_size"],
@@ -180,7 +180,7 @@ def train_sklearn_probe(
 
 
 # Helper function to test the probe
-@beartype
+@jaxtyped(typechecker=beartype)
 def test_sklearn_probe(
     inputs: Float[torch.Tensor, "dataset_size d_model"],
     labels: Int[torch.Tensor, "dataset_size"],
@@ -303,8 +303,12 @@ def train_probe_gpu(
 
 @jaxtyped(typechecker=beartype)
 def train_probe_on_activations(
-    train_activations: dict[str, Float[torch.Tensor, "train_dataset_size d_model"]],
-    test_activations: dict[str, Float[torch.Tensor, "test_dataset_size d_model"]],
+    train_activations: dict[
+        str, Float[torch.Tensor, "train_num_datapoints_per_class d_model"]
+    ],
+    test_activations: dict[
+        str, Float[torch.Tensor, "test_num_datapoints_per_class d_model"]
+    ],
     select_top_k: int | None = None,
     use_sklearn: bool = True,
     batch_size: int = 16,
