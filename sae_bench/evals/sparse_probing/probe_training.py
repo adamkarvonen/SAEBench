@@ -241,11 +241,32 @@ def train_probe_gpu(
     verbose: bool = False,
     l1_penalty: float | None = None,
     early_stopping_patience: int = 10,
+    val_fraction: float = 0.1,
+    val_seed: int = 42,
 ) -> tuple[Probe, float]:
     """We have a GPU training function for training on all SAE features, which was very slow (1 minute+) on CPU.
-    This is also used for SCR / TPP, which require probe weights."""
+    This is also used for SCR / TPP, which require probe weights.
+
+    The best epoch and early stopping are chosen on a validation split held out
+    from the training data (``val_fraction`` of it, drawn with ``val_seed``).
+    The test set is used once, to score the chosen probe, so the returned
+    accuracy is not selected on the data it reports."""
     device = train_inputs.device
     model_dtype = train_inputs.dtype
+
+    if not 0.0 < val_fraction < 1.0:
+        raise ValueError(f"val_fraction must be in (0, 1), got {val_fraction}")
+    num_val = max(1, int(len(train_inputs) * val_fraction))
+    if num_val >= len(train_inputs):
+        raise ValueError(
+            f"Not enough training data ({len(train_inputs)}) for a validation split"
+        )
+    split_generator = torch.Generator().manual_seed(val_seed)
+    split_indices = torch.randperm(len(train_inputs), generator=split_generator)
+    val_inputs = train_inputs[split_indices[:num_val]]
+    val_labels = train_labels[split_indices[:num_val]]
+    train_inputs = train_inputs[split_indices[num_val:]]
+    train_labels = train_labels[split_indices[num_val:]]
 
     print(f"Training probe with dim: {dim}, device: {device}, dtype: {model_dtype}")
 
@@ -253,7 +274,7 @@ def train_probe_gpu(
     optimizer = torch.optim.AdamW(probe.parameters(), lr=lr)  # type: ignore
     criterion = nn.BCEWithLogitsLoss()
 
-    best_test_accuracy = 0.0
+    best_val_accuracy = -1.0
     best_probe = None
     patience_counter = 0
     for epoch in range(epochs):
@@ -277,10 +298,10 @@ def train_probe_gpu(
             optimizer.step()
 
         train_accuracy = test_probe_gpu(train_inputs, train_labels, batch_size, probe)
-        test_accuracy = test_probe_gpu(test_inputs, test_labels, batch_size, probe)
+        val_accuracy = test_probe_gpu(val_inputs, val_labels, batch_size, probe)
 
-        if test_accuracy > best_test_accuracy:
-            best_test_accuracy = test_accuracy
+        if val_accuracy > best_val_accuracy:
+            best_val_accuracy = val_accuracy
             best_probe = copy.deepcopy(probe)
             patience_counter = 0
         else:
@@ -288,7 +309,7 @@ def train_probe_gpu(
 
         if verbose:
             print(
-                f"Epoch {epoch + 1}/{epochs} Loss: {loss.item()}, train accuracy: {train_accuracy}, test accuracy: {test_accuracy}"  # type: ignore
+                f"Epoch {epoch + 1}/{epochs} Loss: {loss.item()}, train accuracy: {train_accuracy}, val accuracy: {val_accuracy}"  # type: ignore
             )
 
         if patience_counter >= early_stopping_patience:
@@ -298,7 +319,8 @@ def train_probe_gpu(
             break
 
     assert best_probe is not None
-    return best_probe, best_test_accuracy
+    test_accuracy = test_probe_gpu(test_inputs, test_labels, batch_size, best_probe)
+    return best_probe, test_accuracy
 
 
 @jaxtyped(typechecker=beartype)
