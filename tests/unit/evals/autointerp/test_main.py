@@ -6,7 +6,7 @@ from sae_lens import SAE
 from transformer_lens import HookedTransformer
 
 from sae_bench.evals.autointerp.eval_config import AutoInterpEvalConfig
-from sae_bench.evals.autointerp.main import run_eval_single_sae
+from sae_bench.evals.autointerp.main import AutoInterp, run_eval_single_sae
 
 
 def test_run_eval_single_sae_saves_tokens_to_artifacts_folder(
@@ -122,3 +122,32 @@ def test_run_eval_single_sae_does_not_reuse_tokens_from_another_dataset(
 
     assert torch.equal(used_tokens[0], tokens_by_dataset["dataset/a"])
     assert torch.equal(used_tokens[1], tokens_by_dataset["dataset/b"])
+
+
+def test_run_eval_single_sae_picks_alive_latents_from_saelens_log_sparsity(
+    tmp_path: Path,
+):
+    config = AutoInterpEvalConfig(
+        model_name="gpt2", n_latents=2, total_tokens=1000, dead_latent_threshold=15
+    )
+    # Active on 1, 10 and 100 of the 1000 tokens, and never
+    log_sparsity = torch.tensor([1e-3, 1e-2, 1e-1, 1e-10]).log10()
+
+    with (
+        patch(
+            "sae_bench.evals.autointerp.main.dataset_utils.load_and_tokenize_dataset",
+            return_value=torch.zeros(1, 4, dtype=torch.long),
+        ),
+        patch.object(AutoInterp, "run", autospec=True, return_value={}) as run,
+    ):
+        run_eval_single_sae(
+            config=config,
+            sae=MagicMock(),
+            model=MagicMock(),
+            device="cpu",
+            artifacts_folder=str(tmp_path),
+            api_key="fake_api_key",
+            sae_sparsity=log_sparsity,
+        )
+
+    assert run.call_args.args[0].latents == [2]
