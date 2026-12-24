@@ -165,7 +165,7 @@ def compute_loss(intervened_logits_BV, target_attr_B):
 
 
 def get_cause_isolation_score_estimates(
-    intervened_logits_BV, source_pred_B, base_pred_B
+    intervened_logits_BV, source_pred_B, base_pred_B, is_cause_B
 ):
     """
     Calculate cause and isolation scores based on predictions.
@@ -174,23 +174,20 @@ def get_cause_isolation_score_estimates(
         intervened_logits_BV: Logits from the intervened model
         source_pred_B: Target predictions from source examples
         base_pred_B: Target predictions from base examples
+        is_cause_B: True for cause pairs, False for isolation pairs
 
     Returns:
         Tuple of (cause_score, isolation_score, cause_count, isolation_count)
     """
     predictions_B = intervened_logits_BV.argmax(dim=-1)
 
-    # Identify cause and isolation examples
-    is_isolation = base_pred_B == source_pred_B
-    is_cause = ~is_isolation
-
     # Count examples in each category
-    cause_count = is_cause.sum().item()
-    isolation_count = is_isolation.sum().item()
+    cause_count = is_cause_B.sum().item()
+    isolation_count = (~is_cause_B).sum().item()
 
     # Calculate accuracy for each category
-    cause_correct = ((predictions_B == source_pred_B) & is_cause).sum().item()
-    isolation_correct = ((predictions_B == base_pred_B) & is_isolation).sum().item()
+    cause_correct = ((predictions_B == source_pred_B) & is_cause_B).sum().item()
+    isolation_correct = ((predictions_B == base_pred_B) & ~is_cause_B).sum().item()
 
     # Calculate scores (handle division by zero)
     cause_score = cause_correct / cause_count if cause_count > 0 else 0.0
@@ -224,6 +221,7 @@ def get_validation_loss(mdbm: MDBM, val_loader: torch.utils.data.DataLoader):
                 source_pred_B,
                 base_text_str,
                 base_label_str,
+                is_cause_B,
             ) = batch
             intervened_logits_BV, _ = mdbm(
                 base_encodings_BL, source_encodings_BL, base_pos_B, source_pos_B
@@ -233,7 +231,7 @@ def get_validation_loss(mdbm: MDBM, val_loader: torch.utils.data.DataLoader):
             # Calculate cause and isolation scores
             cause_score, isolation_score, cause_count, isolation_count = (
                 get_cause_isolation_score_estimates(
-                    intervened_logits_BV, source_pred_B, base_pred_B
+                    intervened_logits_BV, source_pred_B, base_pred_B, is_cause_B
                 )
             )
 
@@ -333,6 +331,7 @@ def train_mdbm(
                 source_pred_B,
                 base_text_str,
                 base_label_str,
+                is_cause_B,
             ) = batch
 
             optimizer.zero_grad()
