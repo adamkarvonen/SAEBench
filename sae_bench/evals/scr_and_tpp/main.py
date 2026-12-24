@@ -221,6 +221,9 @@ def ablated_precomputed_activations(
         f_BLF[..., to_ablate] = 0.0  # zero ablation
 
         modified_acts_BLD = sae.decode(f_BLF) + error_BLD
+        # The SAE can have active features on a masked (all zero) token, and ablating
+        # them makes that token nonzero. Zero it again so it stays out of the mean.
+        modified_acts_BLD = modified_acts_BLD * nonzero_acts_BL[:, :, None]
 
         # Get the average activation per input. We divide by the number of nonzero activations for the attention mask
         probe_acts_BD = (
