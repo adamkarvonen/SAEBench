@@ -553,6 +553,9 @@ def run_eval_single_sae(
             sae.cfg.hook_name,
             mask_bos_pad_eos_tokens=True,
         )
+    else:
+        # SAELens stores the log10 of how often each latent is active
+        sae_sparsity = 10**sae_sparsity
 
     autointerp = AutoInterp(
         cfg=config,
