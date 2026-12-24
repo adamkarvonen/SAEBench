@@ -95,6 +95,7 @@ def generate_batched_interventions(
             source_pred_B,
             base_text_str,
             base_label_str,
+            is_cause_B,
         ) = batch
 
         # Get source representation
@@ -126,17 +127,13 @@ def generate_batched_interventions(
         generated_ids = output_ids[:, -max_new_tokens:]
         generated_strings = tokenizer.batch_decode(generated_ids)
 
-        for base_text, base_label, generated_string, base_pred, source_pred in zip(
-            base_text_str, base_label_str, generated_strings, base_pred_B, source_pred_B
+        # Don't infer this from the first tokens: "United States" and "United Kingdom"
+        # are a cause pair with the same one.
+        for base_text, base_label, generated_string, is_cause in zip(
+            base_text_str, base_label_str, generated_strings, is_cause_B
         ):
-            if base_pred == source_pred:
-                iso_scores.append(
-                    evaluate_completion(base_text, base_label, generated_string)
-                )
-            else:
-                cause_scores.append(
-                    evaluate_completion(base_text, base_label, generated_string)
-                )
+            scores = cause_scores if is_cause else iso_scores
+            scores.append(evaluate_completion(base_text, base_label, generated_string))
 
     iso_score = float(np.mean(iso_scores))
     cause_score = float(np.mean(cause_scores))

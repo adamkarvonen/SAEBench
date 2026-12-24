@@ -91,6 +91,7 @@ def create_dataloaders(
                 source.first_generated_token_id,
                 base.text,
                 source.attribute_label,  # NOTE: We want to change the label to source for cause
+                True,
             )
         )
 
@@ -108,6 +109,7 @@ def create_dataloaders(
                 base.first_generated_token_id,  # NOTE: We want the label to remain as base for iso
                 base.text,
                 base.attribute_label,
+                False,
             )
         )
 
@@ -167,6 +169,7 @@ def create_dataloader_from_pairs(formatted_pairs, model, eval_config):
         source_pred_B = []
         base_text_str = []
         base_label_str = []
+        is_cause_B = []
 
         for (
             base_tokens_L,
@@ -179,6 +182,7 @@ def create_dataloader_from_pairs(formatted_pairs, model, eval_config):
             source_pred,
             base_text,
             base_label,
+            is_cause,
         ) in batch_data:
             base_tokens_BL.append(base_tokens_L)
             source_tokens_BL.append(source_tokens_L)
@@ -190,6 +194,7 @@ def create_dataloader_from_pairs(formatted_pairs, model, eval_config):
             source_pred_B.append(source_pred)
             base_text_str.append(base_text)
             base_label_str.append(base_label)
+            is_cause_B.append(is_cause)
 
         base_tokens_BL, base_attn_mask_BL = custom_left_padding(
             tokenizer, base_tokens_BL, max_base_len
@@ -207,6 +212,7 @@ def create_dataloader_from_pairs(formatted_pairs, model, eval_config):
         source_pos_B = torch.tensor(source_pos_B).to(model.device)
         base_pred_B = torch.tensor(base_pred_B).to(model.device)
         source_pred_B = torch.tensor(source_pred_B).to(model.device)
+        is_cause_B = torch.tensor(is_cause_B).to(model.device)
 
         base_encoding_BL = BatchEncoding(
             {
@@ -231,6 +237,7 @@ def create_dataloader_from_pairs(formatted_pairs, model, eval_config):
                 source_pred_B,
                 base_text_str,
                 base_label_str,
+                is_cause_B,
             )
         )
 
