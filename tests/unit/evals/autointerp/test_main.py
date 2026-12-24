@@ -6,7 +6,7 @@ from sae_lens import SAE
 from transformer_lens import HookedTransformer
 
 from sae_bench.evals.autointerp.eval_config import AutoInterpEvalConfig
-from sae_bench.evals.autointerp.main import run_eval_single_sae
+from sae_bench.evals.autointerp.main import AutoInterp, run_eval_single_sae
 
 
 def test_run_eval_single_sae_saves_tokens_to_artifacts_folder(
@@ -42,6 +42,33 @@ def test_run_eval_single_sae_saves_tokens_to_artifacts_folder(
         artifacts_folder / "gpt2_roneneldan_TinyStories_255_tokens_128_ctx.pt"
     )
     assert tokenized_dataset.shape == (2, 128)
+
+
+def test_gather_data_labels_random_examples_by_whether_the_latent_is_active():
+    torch.manual_seed(0)
+    # Every token id is unique, so an example's tokens give its position in acts
+    tokens = torch.arange(50 * 64).reshape(50, 64)
+    acts = torch.rand(50, 64, 1) * (torch.rand(50, 64, 1) < 0.05)
+    config = AutoInterpEvalConfig(n_latents=None, override_latents=[0])
+
+    with patch(
+        "sae_bench.evals.autointerp.main.activation_collection.collect_sae_activations",
+        return_value=acts,
+    ):
+        _, scoring_examples = AutoInterp(
+            cfg=config,
+            model=MagicMock(),
+            sae=MagicMock(),
+            tokenized_dataset=tokens,
+            sparsity=torch.ones(1),
+            device="cpu",
+            api_key="fake_api_key",
+        ).gather_data()
+
+    assert len(scoring_examples[0]) == config.n_ex_for_scoring
+    for example in scoring_examples[0]:
+        true_acts = acts.flatten()[example.toks]
+        assert example.is_active == (true_acts > example.act_threshold).any().item()
 
 
 def test_run_eval_single_sae_saves_handles_slash_in_model_name(
