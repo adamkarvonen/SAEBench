@@ -102,21 +102,36 @@ def build_bins(
         return bins_F_list_Bi
 
 
+def get_bin_indices(values_B: torch.Tensor, bin_edges_Bi: torch.Tensor) -> torch.Tensor:
+    """Bin of each value. Values above the last edge go in the last bin."""
+    num_bins = len(bin_edges_Bi) - 1
+    return torch.bucketize(values_B, bin_edges_Bi).clamp(min=1, max=num_bins) - 1
+
+
 def calculate_dl(
     num_features: int,
     bins_F_list_Bi: list[torch.Tensor],
     device: str,
     activations_store: ActivationsStore,
     sae: SAE,
-    k: int,
+    k: int | None,
+    sae_batch_size: int,
 ) -> float:
+    """Description length of the quantized features, in bits per token.
+
+    For each feature this is the entropy of whether it is active, plus the probability
+    that it is active times the entropy of its value when active. By the chain rule, that
+    is the entropy of the quantized feature with "inactive" as a value of its own."""
     float_entropy_F = torch.zeros(num_features, device=device, dtype=torch.float32)
     bool_entropy_F = torch.zeros(num_features, device=device, dtype=torch.float32)
 
-    x_BSN = _get_filtered_buffer(activations_store, config.sae_batch_size)
+    x_BSN = _get_filtered_buffer(activations_store, sae_batch_size)
     # previous SAELens version had an extra dim in the middle for layer
     x_BSN = x_BSN.unsqueeze(1)
     feature_activations_BsF = sae.encode(x_BSN).squeeze()
+
+    if k is not None:
+        feature_activations_BsF = TopK(k)(feature_activations_BsF)
 
     if feature_activations_BsF.ndim == 2:
         feature_activations_BsF = feature_activations_BsF
@@ -128,12 +143,11 @@ def calculate_dl(
     else:
         raise ValueError("feature_activations should be 2D or 3D tensor")
 
+    bool_prob_F = (feature_activations_BsF > 0).float().mean(dim=0)
+
     for feature_idx in tqdm(range(num_features), desc="Calculating DL"):
         # BOOL entropy
-        bool_prob = torch.zeros(1, device=device)
-
-        bool_prob_F = (feature_activations_BsF > 0).float().mean(dim=0)
-        bool_prob = bool_prob + bool_prob_F[feature_idx]
+        bool_prob = bool_prob_F[feature_idx]
 
         if bool_prob == 0 or bool_prob == 1:
             bool_entropy = 0
@@ -143,21 +157,15 @@ def calculate_dl(
             ) * torch.log2(1 - bool_prob)
         bool_entropy_F[feature_idx] = bool_entropy
 
-        # FLOAT entropy
-        num_bins = len(bins_F_list_Bi[feature_idx]) - 1
-        counts_Bi = torch.zeros(num_bins, device="cpu")
-
+        # FLOAT entropy, only over the tokens where the feature is active. The BOOL
+        # entropy already covers the inactive ones.
         feature_activations_Bs = feature_activations_BsF[:, feature_idx].to(
             dtype=torch.float32
         )
-        bins = bins_F_list_Bi[feature_idx]
-
-        temp_counts_Bi, _bin_edges = torch.histogram(
-            feature_activations_Bs.cpu(), bins=bins.cpu()
+        active_Ba = feature_activations_Bs[feature_activations_Bs > 0]
+        counts_Bi = torch.bincount(
+            get_bin_indices(active_Ba, bins_F_list_Bi[feature_idx])
         )
-        counts_Bi = counts_Bi + temp_counts_Bi
-
-        counts_Bi = counts_Bi.to(device)
 
         probs_Bi = counts_Bi / counts_Bi.sum()
         probs_Bi = probs_Bi[(probs_Bi > 0) & (probs_Bi < 1)]
@@ -170,9 +178,7 @@ def calculate_dl(
 
         float_entropy_F[feature_idx] = float_entropy
 
-    total_entropy_F = (
-        bool_entropy_F.cuda() + bool_prob_F.cuda() * float_entropy_F.cuda()  # type: ignore
-    )
+    total_entropy_F = bool_entropy_F + bool_prob_F * float_entropy_F
 
     description_length = total_entropy_F.sum().item()
 
@@ -184,6 +190,7 @@ def quantize_features_to_bin_midpoints(
 ) -> torch.Tensor:
     """
     Quantize features to the bin midpoints of their corresponding histograms.
+    Inactive features stay at zero.
     """
     _, num_features = features_BF.shape
 
@@ -194,15 +201,12 @@ def quantize_features_to_bin_midpoints(
         features_B = features_BF[:, feature_idx]
         bin_edges_Bi = bins_F_list_Bi[feature_idx]
 
-        num_bins = len(bin_edges_Bi) - 1
-
-        bin_indices_B = torch.bucketize(features_B, bin_edges_Bi)
-        bin_indices_clipped_B = torch.clamp(bin_indices_B, min=1, max=num_bins) - 1
-
         # Calculate the midpoints of the bins
         bin_mids_Bi = 0.5 * (bin_edges_Bi[:-1] + bin_edges_Bi[1:])
 
-        quantized_features_BF[:, feature_idx] = bin_mids_Bi[bin_indices_clipped_B]
+        quantized_features_BF[:, feature_idx] = torch.where(
+            features_B > 0, bin_mids_Bi[get_bin_indices(features_B, bin_edges_Bi)], 0
+        )
 
     return quantized_features_BF
 
@@ -241,12 +245,13 @@ def check_quantised_features_reach_mse_threshold(
     sae: SAE,
     mse_threshold: float,
     autoencoder: SAE,
+    sae_batch_size: int,
     k: int | None = None,
 ) -> tuple[bool, float]:
     mse_losses: list[torch.Tensor] = []
 
     for i in range(1):
-        x_BSN = _get_filtered_buffer(activations_store, config.sae_batch_size)
+        x_BSN = _get_filtered_buffer(activations_store, sae_batch_size)
         # previous SAELens version had an extra dim in the middle for layer
         x_BSN = x_BSN.unsqueeze(1)
         feature_activations_BSF = sae.encode(x_BSN).squeeze()
@@ -353,7 +358,7 @@ def run_eval_single_sae(
 
     def get_min_max_activations() -> tuple[torch.Tensor, torch.Tensor]:
         min_pos_activations_1F = torch.zeros(1, num_features, device=device)
-        max_activations_1F = torch.zeros(1, num_features, device=device) + 100
+        max_activations_1F = torch.zeros(1, num_features, device=device)
 
         for _ in range(10):
             neuron_activations_BSN = _get_filtered_buffer(
@@ -401,6 +406,7 @@ def run_eval_single_sae(
                 sae=sae,
                 mse_threshold=config.mse_epsilon_threshold,
                 autoencoder=sae,
+                sae_batch_size=config.sae_batch_size,
                 k=k,
             )
             if not within_threshold:
@@ -417,6 +423,7 @@ def run_eval_single_sae(
                 activations_store=activations_store,
                 sae=sae,
                 k=k,
+                sae_batch_size=config.sae_batch_size,
             )
 
             logger.info(
