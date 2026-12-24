@@ -415,7 +415,7 @@ class AutoInterp:
         for i, latent in tqdm(
             enumerate(self.latents), desc="Collecting examples for LLM judge"
         ):
-            # (1/3) Get random examples (we don't need their values)
+            # (1/3) Get random examples. The latent can be active in some of them.
             rand_indices = torch.stack(
                 [
                     torch.randint(0, dataset_size, (self.cfg.n_random_ex_for_scoring,)),
@@ -429,6 +429,9 @@ class AutoInterp:
             )
             rand_toks = index_with_buffer(
                 self.tokenized_dataset, rand_indices, buffer=self.cfg.buffer
+            )
+            rand_values = index_with_buffer(
+                acts[..., i], rand_indices, buffer=self.cfg.buffer
             )
 
             # (2/3) Get top-scoring examples
@@ -478,11 +481,7 @@ class AutoInterp:
                 self.cfg.n_iw_sampled_ex_for_generation :
             ]
 
-            def create_examples(
-                all_toks: Tensor, all_acts: Tensor | None = None
-            ) -> list[Example]:
-                if all_acts is None:
-                    all_acts = torch.zeros_like(all_toks).float()
+            def create_examples(all_toks: Tensor, all_acts: Tensor) -> list[Example]:
                 return [
                     Example(
                         toks=toks,
@@ -505,7 +504,7 @@ class AutoInterp:
                 + create_examples(
                     iw_toks[iw_scoring_indices], iw_values[iw_scoring_indices]
                 )
-                + create_examples(rand_toks),
+                + create_examples(rand_toks, rand_values),
                 shuffle=True,
             )
 
