@@ -35,7 +35,7 @@
     "reconstruction_quality": {
       "explained_variance": 0.9959646789013609,
       "explained_variance_legacy": 0.982286274433136,
-      "mse": 0.002990749664604664,
+      "mse": 1.5097408294677734,
       "cossim": 0.9958075881004333
     },
     "shrinkage": {

@@ -567,7 +567,6 @@ def get_sparsity_and_variance_metrics(
             resid_sum_of_squares = (
                 (flattened_sae_input - flattened_sae_out).pow(2).sum(dim=-1)
             )
-            mse = resid_sum_of_squares / flattened_mask.sum()
             # Explained variance (old, incorrect, formula)
             batched_variance_sum = (
                 (flattened_sae_input - flattened_sae_input.mean(dim=0))
@@ -604,7 +603,8 @@ def get_sparsity_and_variance_metrics(
             )
             cossim = (x_normed * x_hat_normed).sum(dim=-1)
 
-            metric_dict["mse"].append(mse)
+            # Squared L2 error per token; averaged over all tokens below
+            metric_dict["mse"].append(resid_sum_of_squares)
             metric_dict["cossim"].append(cossim)
 
         if compute_featurewise_density_statistics:

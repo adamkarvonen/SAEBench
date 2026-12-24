@@ -106,7 +106,7 @@ def test_explained_variance_promotes_before_low_precision_arithmetic():
     assert metrics["explained_variance"] == pytest.approx(0.75)
 
 
-def test_corrected_variance_preserves_legacy_and_mse():
+def test_corrected_variance_preserves_legacy():
     activations = torch.tensor([[-1.0, -1.0], [1.0, 1.0]], dtype=torch.float64).repeat(
         4, 1
     )
@@ -115,5 +115,15 @@ def test_corrected_variance_preserves_legacy_and_mse():
     metrics = _evaluate(activations, error, batch_size=4)
 
     assert metrics["explained_variance_legacy"] == pytest.approx(0.75)
-    # Preserve the existing MSE convention; changing it is a separate fix.
-    assert metrics["mse"] == pytest.approx(0.125)
+
+
+@pytest.mark.parametrize("batch_size", [2, 4, 8])
+def test_mse_is_the_mean_squared_error_per_token_for_any_batch_size(batch_size):
+    activations = torch.arange(16, dtype=torch.float64).reshape(8, 2)
+    error = torch.tensor([0.5, -1.0], dtype=torch.float64)
+    keep = torch.tensor([True, False, True, True, True, True, False, True])
+
+    metrics = _evaluate(activations, error, batch_size, keep)
+
+    # 0.5**2 + 1.0**2 on every token
+    assert metrics["mse"] == pytest.approx(1.25)
