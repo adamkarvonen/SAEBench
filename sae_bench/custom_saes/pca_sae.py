@@ -149,8 +149,8 @@ def fit_PCA(
 
     # Set the learned components
     pca.mean.data = torch.tensor(ipca.mean_, dtype=torch.float32, device="cpu")
-    pca.W_enc.data = torch.tensor(ipca.components_, dtype=torch.float32, device="cpu")  # type: ignore
-    pca.W_dec.data = torch.tensor(ipca.components_.T, dtype=torch.float32, device="cpu")  # type: ignore
+    pca.W_enc.data = torch.tensor(ipca.components_.T, dtype=torch.float32, device="cpu").contiguous()  # type: ignore
+    pca.W_dec.data = torch.tensor(ipca.components_, dtype=torch.float32, device="cpu").contiguous()  # type: ignore
 
     pca.save_state_dict(f"pca_{pca.cfg.model_name}_{pca.cfg.hook_name}.pt")
 
@@ -227,8 +227,8 @@ def fit_PCA_gpu(
 
     # Set the learned components
     pca.mean.data = pca_mean.to(dtype=torch.float32, device="cpu")
-    pca.W_enc.data = components.float().to(dtype=torch.float32, device="cpu")  # type: ignore
-    pca.W_dec.data = components.T.float().to(dtype=torch.float32, device="cpu")
+    pca.W_enc.data = components.T.contiguous().to(dtype=torch.float32, device="cpu")  # type: ignore
+    pca.W_dec.data = components.contiguous().to(dtype=torch.float32, device="cpu")
 
     pca.save_state_dict(f"pca_{pca.cfg.model_name}_{pca.cfg.hook_name}.pt")
 
